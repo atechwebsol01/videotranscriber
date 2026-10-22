@@ -1,0 +1,6 @@
+flask
+yt-dlp[default]
+youtube-transcript-api
+faster-whisper
+python-docx
+fpdf2

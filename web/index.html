@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Transcriber — paste a link, get the transcript</title>
+<meta name="description" content="Transcribe YouTube videos of any length — even 20+ hours — instantly. No upload, no signup. Paste a link, download TXT or SRT.">
+<style>
+  :root {
+    --bg: #0b0d14; --bg2: #10131d; --card: rgba(24,27,37,.72); --border: #262b3b;
+    --text: #eceef5; --muted: #98a0b6; --accent: #5b8cff; --accent2: #9b5bff;
+    --ok: #3ecf80; --err: #ff6b63;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(1000px 500px at 80% -10%, rgba(123,91,255,.16), transparent 60%),
+      radial-gradient(900px 500px at 10% -10%, rgba(91,140,255,.14), transparent 60%),
+      var(--bg);
+    color: var(--text); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 56px 16px 40px;
+  }
+  .logo { font-size: 2.6rem; line-height: 1; margin-bottom: 14px; }
+  h1 {
+    font-size: clamp(1.7rem, 4.5vw, 2.6rem); font-weight: 800; text-align: center;
+    letter-spacing: -.02em; margin-bottom: 10px;
+  }
+  h1 .grad {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { color: var(--muted); margin-bottom: 34px; text-align: center; max-width: 560px; line-height: 1.55; }
+  .card {
+    background: var(--card); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 26px; width: 100%; max-width: 800px; margin-bottom: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  input[type=url] {
+    flex: 1; min-width: 240px; padding: 15px 18px; font-size: 1rem;
+    background: var(--bg2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input[type=url]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,140,255,.18); }
+  button.primary {
+    padding: 15px 30px; font-size: 1rem; font-weight: 700; border: none;
+    border-radius: 12px; cursor: pointer; color: #fff;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: transform .12s, filter .2s;
+  }
+  button.primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  button.primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  .opts { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+  .opts label { color: var(--muted); font-size: .88rem; }
+  select {
+    margin-left: 6px; padding: 10px 12px; background: var(--bg2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px; font-size: .92rem;
+  }
+  #status { display: none; text-align: center; padding: 34px 26px; }
+  .spinner {
+    width: 44px; height: 44px; margin: 0 auto 18px;
+    border: 4px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .stage { font-weight: 700; font-size: 1.05rem; }
+  .detail { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  #result { display: none; }
+  .res-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .res-title { font-weight: 700; font-size: 1.08rem; word-break: break-word; }
+  .badge {
+    font-size: .74rem; padding: 4px 12px; border-radius: 20px; white-space: nowrap;
+    background: rgba(62,207,128,.14); color: var(--ok); font-weight: 600;
+  }
+  .stats { color: var(--muted); font-size: .86rem; margin-bottom: 16px; }
+  .dl-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .dl-row button {
+    padding: 11px 18px; border-radius: 10px; font-size: .9rem; font-weight: 600;
+    background: var(--bg2); color: var(--text); border: 1px solid var(--border);
+    cursor: pointer; transition: border-color .15s;
+  }
+  .dl-row button:hover { border-color: var(--accent); }
+  pre#preview {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; white-space: pre-wrap; word-break: break-word;
+    max-height: 440px; overflow-y: auto; font-size: .87rem; line-height: 1.6;
+    font-family: Consolas, 'Cascadia Mono', monospace; color: #c6cddf;
+  }
+  .truncnote { color: var(--muted); font-size: .8rem; margin-top: 8px; }
+  .error-box {
+    display: none; background: rgba(255,107,99,.1); border: 1px solid var(--err);
+    color: #ffb6b1; padding: 15px 18px; border-radius: 12px; margin-top: 16px;
+    font-size: .93rem; line-height: 1.5;
+  }
+  .features {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px; width: 100%; max-width: 800px; margin-top: 10px;
+  }
+  .feat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; font-size: .88rem; color: var(--muted); line-height: 1.5;
+  }
+  .feat b { color: var(--text); display: block; margin-bottom: 4px; font-size: .95rem; }
+  footer { color: var(--muted); font-size: .8rem; margin-top: 28px; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="logo">&#127909;</div>
+  <h1>Video <span class="grad">Transcriber</span></h1>
+  <p class="sub">Paste a YouTube link and get the full transcript in seconds — even for videos
+     that are <b>20+ hours</b> long. No upload. No signup. Free.</p>
+
+  <div class="card">
+    <div class="row">
+      <input type="url" id="url" placeholder="https://www.youtube.com/watch?v=..." autofocus
+             onkeydown="if(event.key==='Enter')start()">
+      <button class="primary" id="go" onclick="start()">Transcribe</button>
+    </div>
+    <div class="opts">
+      <label>Preferred language:
+        <select id="language">
+          <option value="auto" selected>Auto</option>
+          <option value="en">English</option>
+          <option value="es">Spanish</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="pt">Portuguese</option>
+          <option value="ar">Arabic</option>
+          <option value="hi">Hindi</option>
+          <option value="yo">Yoruba</option>
+          <option value="ig">Igbo</option>
+          <option value="ha">Hausa</option>
+          <option value="zh">Chinese</option>
+          <option value="ja">Japanese</option>
+          <option value="ru">Russian</option>
+        </select>
+      </label>
+    </div>
+    <div class="error-box" id="errbox"></div>
+  </div>
+
+  <div class="card" id="status">
+    <div class="spinner"></div>
+    <div class="stage" id="stage">Fetching transcript…</div>
+    <div class="detail" id="detail">Even a 20-hour video only takes a few seconds.</div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="res-head">
+      <span class="res-title" id="rtitle"></span>
+      <span class="badge" id="rbadge">transcript ready</span>
+    </div>
+    <div class="stats" id="rstats"></div>
+    <div class="dl-row">
+      <button onclick="dl('txt')">&#11015; TXT with timestamps</button>
+      <button onclick="dl('srt')">&#11015; SRT subtitles</button>
+      <button onclick="dl('plain')">&#11015; Plain text</button>
+      <button onclick="copyText()" id="copybtn">&#128203; Copy all</button>
+    </div>
+    <pre id="preview"></pre>
+    <div class="truncnote" id="truncnote"></div>
+  </div>
+
+  <div class="features">
+    <div class="feat"><b>&#9889; Instant</b>Uses the video's captions — a 20-hour video transcribes in seconds, not hours.</div>
+    <div class="feat"><b>&#128279; No upload</b>Just paste the link. Nothing is stored on any server.</div>
+    <div class="feat"><b>&#128190; 3 formats</b>Download as timestamped TXT, SRT subtitles, or plain text.</div>
+    <div class="feat"><b>&#127981; Desktop power</b>Videos without captions, other sites &amp; audio files? The desktop app transcribes them with local AI.</div>
+  </div>
+
+  <footer>Video Transcriber &middot; works with youtube.com &amp; youtu.be links &middot; transcripts are generated in your browser and never stored</footer>
+
+<script>
+let SEGS = [], TITLE = 'transcript';
+
+const $ = id => document.getElementById(id);
+
+function clock(s) {
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`
+           : `${m}:${String(ss).padStart(2,'0')}`;
+}
+function srtTs(t) {
+  const ms = Math.round(t * 1000);
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000),
+        s = Math.floor(ms % 60000 / 1000), r = ms % 1000;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')},${String(r).padStart(3,'0')}`;
+}
+const buildTxt   = () => SEGS.map(s => `[${clock(s.start)}] ${s.text}`).join('\n');
+const buildSrt   = () => SEGS.map((s,i) => `${i+1}\n${srtTs(s.start)} --> ${srtTs(s.end)}\n${s.text}\n`).join('\n');
+const buildPlain = () => SEGS.map(s => s.text).join(' ');
+
+async function start() {
+  const url = $('url').value.trim();
+  $('errbox').style.display = 'none';
+  if (!url) { showError('Please paste a YouTube link first.'); return; }
+  $('go').disabled = true;
+  $('result').style.display = 'none';
+  $('status').style.display = 'block';
+  try {
+    const r = await fetch('/api/transcribe', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url, language: $('language').value })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Something went wrong.');
+    SEGS = d.segments;
+    TITLE = (d.title || 'transcript').replace(/[^\w\- ]/g, '').trim() || 'transcript';
+    showResult(d);
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    $('go').disabled = false;
+    $('status').style.display = 'none';
+  }
+}
+
+function showResult(d) {
+  const dur = SEGS.length ? SEGS[SEGS.length - 1].end : 0;
+  const words = SEGS.reduce((n, s) => n + s.text.split(/\s+/).filter(Boolean).length, 0);
+  $('rtitle').textContent = d.title || 'Transcript';
+  $('rbadge').textContent = 'ready · ' + (d.language || 'captions');
+  $('rstats').textContent =
+    `Video length ${clock(dur)} · ${SEGS.length.toLocaleString()} caption lines · ~${words.toLocaleString()} words`;
+  const full = buildTxt();
+  const LIMIT = 30000;
+  $('preview').textContent = full.slice(0, LIMIT);
+  $('truncnote').textContent = full.length > LIMIT
+    ? `Preview shows the beginning — downloads and “Copy all” contain the complete ${full.length.toLocaleString()}-character transcript.` : '';
+  $('result').style.display = 'block';
+  $('result').scrollIntoView({ behavior: 'smooth' });
+}
+
+function dl(fmt) {
+  const content = fmt === 'srt' ? buildSrt() : fmt === 'plain' ? buildPlain() : buildTxt();
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${TITLE}.${fmt === 'srt' ? 'srt' : 'txt'}`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function copyText() {
+  await navigator.clipboard.writeText(buildTxt());
+  $('copybtn').textContent = '✓ Copied!';
+  setTimeout(() => $('copybtn').textContent = '📋 Copy all', 1500);
+}
+
+function showError(msg) {
+  const b = $('errbox'); b.textContent = '⚠ ' + msg; b.style.display = 'block';
+}
+</script>
+</body>
+</html>

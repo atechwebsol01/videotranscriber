@@ -1,0 +1,8 @@
+{
+  "framework": null,
+  "functions": {
+    "api/transcribe.py": {
+      "maxDuration": 60
+    }
+  }
+}
