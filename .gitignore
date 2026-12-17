@@ -39,13 +39,10 @@ id_ed25519*
 *.db
 *.log
 error_log
-CLAUDE.md
-CLAUDE.local.md
-.claude/
 .DS_Store
 Thumbs.db
 desktop.ini
 # This project's own, kept on this PC
-/Don't Pay for Claude Code Build This Instead.md
-/Don't Pay for Claude Code Build This Instead.txt
-/jobs/2026-07-11 20.25 - Don't Pay for Claude Code Build This Instead/
+/Don't Pay for * Build This Instead.md
+/Don't Pay for * Build This Instead.txt
+/jobs/2026-07-11 20.25 - Don't Pay for * Build This Instead/
